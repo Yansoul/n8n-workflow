@@ -1,0 +1,18 @@
+# System Files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# n8n Specific
+# Exclude credentials if accidentally exported (though credentials are usually separate)
+*credentials.json
+.env
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+

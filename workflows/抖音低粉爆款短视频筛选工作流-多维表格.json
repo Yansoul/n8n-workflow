@@ -1,0 +1,740 @@
+{
+  "name": "抖音低粉爆款短视频筛选工作流-多维表格",
+  "nodes": [
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-pro",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1376,
+        3296
+      ],
+      "id": "614b068f-773a-407a-875c-27de8155d41a",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR-GOOGLE-GEMINI-CREDENTIAL-ID",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1e007a19-dff8-4137-955a-45fad7575e9a",
+              "name": "script1",
+              "value": "在这里输入你的历史文稿",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1584,
+        3136
+      ],
+      "id": "7e4a493f-7316-4558-8d74-44ba19dd08b3",
+      "name": "历史文稿"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"profile_summary\": \"一句话总结这个账号的整体风格和定位。\",\n  \"core_themes\": [\n    \"主题1\",\n    \"主题2\",\n    \"主题3\"\n  ],\n  \"tone_and_attitude\": [\n    \"调性1\",\n    \"调性2\"\n  ],\n  \"narrative_style\": [\n    \"风格1\",\n    \"风格2\",\n    \"风格3\"\n  ],\n  \"value_proposition\": \"核心价值描述 (字符串)\",\n  \"target_audience\": \"目标受众描述 (字符串)\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        -1232,
+        3296
+      ],
+      "id": "6b11412a-c79c-47eb-8d01-5d6054ae3992",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 遍历所有 item，并返回一个全新的 item 数组\nconst newItems = $input.all().map(item => {\n  \n  // 1. 安全地访问原始数据\n  const originalData = item.json.data?.data; \n\n  // 2. (逻辑同前)\n  const cleanedCategories = Array.isArray(originalData) \n    ? originalData.map(level1 => {\n        \n        const cleanChildren = Array.isArray(level1.children)\n          ? level1.children.map(level2 => ({\n              label: level2.label,\n              value: level2.value\n            }))\n          : []; \n        \n        return {\n          label: level1.label,\n          value: level1.value,\n          children: cleanChildren\n        };\n      })\n    : []; \n\n  // 3. (关键修正) \n  // 既然 Linter 坚持 item.json 必须是 object, \n  // 我们就返回一个 object。\n  // 你想要的数组在 'categories' 键下。\n  return {\n    json: {\n      categories: cleanedCategories\n    }\n  };\n});\n\n// 4. 返回这个全新的 item 列表\nreturn newItems;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1344,
+        2512
+      ],
+      "id": "756f5077-fe6d-41e3-9ad3-0f1f32825409",
+      "name": "提取垂类内容分类1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tikhub.io/api/v1/douyin/billboard/fetch_hot_total_low_fan_list",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"page\": 1,\n  \"page_size\": 50,\n  \"date_window\": 24,\n  \"tags\": [\n    {\n        \"children\": [\n            {\n                \"label\": \"{{ $json.tag.children[0].label }}\",\n                \"value\": {{ $json.tag.children[0].value }}\n            }\n        ],\n        \"count\": 0,\n        \"label\": \"{{ $json.tag.label }}\",\n        \"value\": {{ $json.tag.value }}\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1376,
+        2816
+      ],
+      "id": "064b1ac0-d3eb-451f-9bac-bdea6bf0a161",
+      "name": "获取低粉爆款1",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "YOUR-TIKHUB-API-CREDENTIAL-ID",
+          "name": "Bearer Auth account"
+        }
+      },
+      "notes": "备用接口"
+    },
+    {
+      "parameters": {
+        "url": "https://api.tikhub.io/api/v1/douyin/billboard/fetch_content_tag",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpBearerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1568,
+        2512
+      ],
+      "id": "5f31bf6c-81e8-4ab6-87f1-09130308b6a8",
+      "name": "获取垂类内容1",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "YOUR-TIKHUB-API-CREDENTIAL-ID",
+          "name": "Bearer Auth account"
+        }
+      },
+      "notes": "备用接口"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. 遍历所有 item\nfor (const item of $input.all()) {\n  \n  // 2. 从 item.json.categories 中安全地获取数据\n  const sourceCategories = item.json.categories;\n\n  // 3. (这部分逻辑是正确的，保持不变)\n  let formDefinition;\n  if (!Array.isArray(sourceCategories)) {\n    formDefinition = [\n      {\n        \"fieldLabel\": \"错误\",\n        \"fieldType\": \"textarea\",\n        \"placeholder\": \"未找到 'categories' 数组。请检查上一步。\"\n      }\n    ];\n  } else {\n    \n    // 4. (!!!) 关键修正\n    //    使用你指定的 'option' 格式\n    const dynamicOptions = sourceCategories.map(level1 => {\n      return {\n        option: level1.label  // 例如：{ \"option\": \"美食\" }\n      };\n    });\n\n    // 5. 构建表单\n    formDefinition = [\n      {\n        \"fieldLabel\": \"请选择一级分类\",\n        \"fieldType\": \"dropdown\",\n        \"fieldOptions\": {\n          \"values\": dynamicOptions // 注入 'option' 格式的数组\n        },\n        \"requiredField\": true\n      }\n    ];\n  }\n\n  // 6. (保持不变) 使用 'any' 来删除必需属性\n  delete (/** @type {any} */(item.json)).categories;\n  \n  // 7. (保持不变) 使用 'any' 来添加新属性\n  (/** @type {any} */(item.json)).formFields = formDefinition;\n}\n\n// 8. 返回被 *修改* 过的原始 item 列表\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1136,
+        2512
+      ],
+      "id": "fe97ad39-a2df-41ff-b4c6-18904be65a19",
+      "name": "获取一级分类1"
+    },
+    {
+      "parameters": {
+        "defineForm": "json",
+        "jsonOutput": "={{ $json.formFields }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        -928,
+        2512
+      ],
+      "id": "625b7f34-fcbf-473c-8e40-4fb96ed58032",
+      "name": "选择一级标签1",
+      "webhookId": "YOUR-WEBHOOK-ID-HERE"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. 从 $input 中提取一级分类的名称\nconst inputJson = $input.first().json;\nconst primaryCategoryLabel = inputJson[\"请选择一级分类\"]; \n\n// 2. 从 '提取垂类内容分类' 节点获取所有分类数据\nconst allCategoriesData = $('提取垂类内容分类1').first().json;\nconst allCategories = allCategoriesData.categories; \n\n// 3. 在所有分类中查找匹配的一级分类\nconst matchedCategory = allCategories.find(category => category.label === primaryCategoryLabel);\n\n// 4. 提取二级分类并格式化\n\n// (JSDoc 用于解决类型检查警告)\n/** @type { { option: string }[] } */\nlet formattedOptions = [];\n\n// 检查是否找到了匹配的分类，并且它有关联的 'children' 数组\nif (matchedCategory && Array.isArray(matchedCategory.children)) {\n  \n  // 遍历 children 数组（即二级分类列表）\n  formattedOptions = matchedCategory.children.map(subCategory => {\n    return { option: subCategory.label }; \n  });\n}\n\n// 5. 构建“二级标签”字段对象 (这是我们之前的 outputData)\nconst secondaryFieldObject = {\n  fieldLabel: \"二级标签\",\n  fieldType: \"dropdown\",\n  fieldOptions: {\n    values: formattedOptions \n  },\n  requiredField: true\n};\n\n// --- 这是新的修改 ---\n// 6. 构建你要求的、包含 'formFields' 数组的最终输出结构\nconst outputData = {\n  formFields: [\n    secondaryFieldObject // 将我们生成的“二级标签”字段对象放入数组\n  ]\n};\n// --------------------\n\n// 7. n8n Code 节点要求返回一个 item 数组\nreturn [\n  {\n    json: outputData\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -720,
+        2512
+      ],
+      "id": "03a15a26-f79e-42ef-930d-dd8a1ca40217",
+      "name": "提取二级标签1"
+    },
+    {
+      "parameters": {
+        "defineForm": "json",
+        "jsonOutput": "={{ $json.formFields }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        -512,
+        2512
+      ],
+      "id": "5342fdd5-9cbd-4cde-82ac-6ac68b9d76fb",
+      "name": "选中二级标签1",
+      "webhookId": "YOUR-WEBHOOK-ID-HERE"
+    },
+    {
+      "parameters": {
+        "jsCode": "// --- JSDoc 类型定义 (用于 linter 检查) ---\n/**\n * @typedef {Object} SecondaryCategory\n * @property {string} label\n * @property {number} value\n */\n\n/**\n * @typedef {Object} PrimaryCategory\n * @property {string} label\n * @property {number} value\n * @property {SecondaryCategory[]} children\n */\n// ---------------------------------------------\n\n// 1. 获取用户从 $input 选择的二级分类名称\nconst secondaryLabel = $input.first().json[\"二级标签\"];\n\n// 2. 获取用户在 *上一个* 节点选择的一级分类名称\nconst primaryLabel = $('选择一级标签1').first().json['请选择一级分类'];\n\n// 3. 获取包含所有分类的 JSON 数据源\n/** @type {PrimaryCategory[]} */\nconst allCategories = $('提取垂类内容分类1').first().json.categories;\n\n// --- 开始查找 ---\n\n// 4. 第一步：在总列表中找到匹配的 \"一级分类\" 对象\nconst primaryCategory = allCategories.find(category => category.label === primaryLabel);\n\n// 5. 准备最终的输出 JSON (并解决 linter 报错)\n/** @type { { [key: string]: unknown } } */\nlet outputJson = {};\n\n// 6. 检查是否找到了 \"一级分类\"，并且它有 children\nif (primaryCategory && primaryCategory.value && Array.isArray(primaryCategory.children)) {\n  \n  // 7. 第二步：在 \"一级分类\" 的 children 中查找 \"二级分类\"\n  const secondaryCategory = primaryCategory.children.find(child => child.label === secondaryLabel);\n  \n  // 8. 检查是否也找到了 \"二级分类\"\n  if (secondaryCategory && secondaryCategory.value) {\n    \n    // --- 按你要求的新格式构建 ---\n\n    // A. 先构建内部的 JSON 对象\n    const tagObject = {\n      children: [\n        { \n          label: secondaryCategory.label,\n          value: secondaryCategory.value \n        }\n      ],\n      count: 0,\n      label: primaryCategory.label,\n      value: primaryCategory.value\n    };\n\n    // B. 再将这个对象包装在 \"tag\" 键下\n    outputJson = {\n      tag: tagObject\n    };\n    // ----------------------------\n  }\n}\n\n// 9. 返回 n8n item\nreturn [\n  {\n    json: outputJson\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1568,
+        2816
+      ],
+      "id": "7b608fc5-5f3a-49cf-99f9-de4aea7f12c4",
+      "name": "获取分类id 参数1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 获取输入数据，路径已更新\nconst inputData = $input.first().json.data.data.objs;\nconst results = [];\n\n// 时间戳转换函数 (保持不变)\nfunction formatTimestamp(timestamp) {\n  if (!timestamp) return '';\n  // 将时间戳转换为毫秒（如果是秒级时间戳）\n  const date = new Date(timestamp * 1000);\n  \n  // 格式化为 YYYY-MM-DD HH:mm:ss\n  const year = date.getFullYear();\n  const month = String(date.getMonth() + 1).padStart(2, '0');\n  const day = String(date.getDate()).padStart(2, '0');\n  const hours = String(date.getHours()).padStart(2, '0');\n  const minutes = String(date.getMinutes()).padStart(2, '0');\n  const seconds = String(date.getSeconds()).padStart(2, '0');\n  \n  return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;\n}\n\n// 检查数据是否存在且为数组\nif (inputData && Array.isArray(inputData)) {\n  // 遍历数组中的每个元素\n  for (const dataItem of inputData) {\n    // 提取所需字段 (已更新映射)\n    const extractedData = {\n      videoId: dataItem.item_id || '',\n      description: dataItem.item_title || '',\n      authorNickname: dataItem.nick_name || '',\n      followerCount: dataItem.fans_cnt || 0,\n      likeCount: dataItem.like_cnt || 0,\n      createTime: formatTimestamp(dataItem.publish_time),\n      createTimeRaw: dataItem.publish_time || 0, // 保留原始时间戳\n      videoUrl: dataItem.item_url || '', // 视频下载链接 (已更新为直接字段)\n      topLabel: $('获取分类id 参数1').first().json.tag.label,\n        secondLabel: $('获取分类id 参数1').first().json.tag.children[0].label,\n    };\n    \n    results.push({\n      json: extractedData\n    });\n  }\n}\n\n// 如果没有数据，返回空数组提示\nif (results.length === 0) {\n  return [{\n    json: {\n      message: \"没有找到数据或数据格式不正确\"\n    }\n  }];\n}\n\n// 返回结果\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1168,
+        2816
+      ],
+      "id": "24762eaa-8031-44be-bd88-7debf9e72f8a",
+      "name": "格式化数据2",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1820007e-88a9-420e-bdcf-f3a44f1b3bc6",
+              "name": "bitableURL",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "637b8213-f3ff-48fa-8c96-6365d6392c03",
+              "name": "accessKeyId",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "442c977e-5e68-4ad5-be43-7458157cb180",
+              "name": "secretAccessKey",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "e9c12b10-8c77-4c2d-95c7-316493d854b5",
+              "name": "minPages",
+              "value": 1,
+              "type": "number"
+            },
+            {
+              "id": "4f6b157a-f2cc-4bee-bc71-311da1725446",
+              "name": "maxPages",
+              "value": 2,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1408,
+        2176
+      ],
+      "id": "03678d49-8bb8-4e01-a843-46151c10c93d",
+      "name": "凭证配置器2"
+    },
+    {
+      "parameters": {
+        "resource": "bitable",
+        "operation": "bitable:parseUrl",
+        "url": "={{ $json.bitableURL }}"
+      },
+      "type": "n8n-nodes-feishu-lite.feishuNode",
+      "typeVersion": 1,
+      "position": [
+        -1232,
+        2176
+      ],
+      "id": "55071698-0455-4111-a4ee-a22dad55bee3",
+      "name": "表格解析器2",
+      "credentials": {
+        "feishuCredentialsApi": {
+          "id": "YOUR-FEISHU-CREDENTIAL-ID",
+          "name": "Feishu account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash-preview-09-2025",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -416,
+        3296
+      ],
+      "id": "acf120aa-385d-4881-b217-ca1828542ad2",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR-GOOGLE-GEMINI-CREDENTIAL-ID",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"candidate_topic\": \"[你评估的那个选题标题]\",\n  \"fit_score\": \"1-10的数字\",\n  \"expert_reasoning\": \"（你的详细分析。例如：这个选题表面看是‘副业’，但与档案中的‘个人IP打造’主题高度契合。你的‘犀利’调性很适合用来批判这个副业的常见陷阱，而不是盲目吹捧，这完全符合你的‘打破信息差’的价值主张...）\",\n  \"strategy_suggestion\": \"（你的策略建议。例如：切入点建议：不要讲‘如何做’，而是讲‘99%的人做这个副业都踩过的3个坑’，这更符合你的风格。）\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        -272,
+        3296
+      ],
+      "id": "8589d4ab-d772-4789-84f5-d2ce5ea8ee23",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {
+        "resource": "bitable",
+        "operation": "bitable:table:record:add",
+        "app_toke": "={{ $('表格解析器2').item.json.app_token }}",
+        "table_id": "={{ $('表格解析器2').item.json.table_id }}",
+        "body": "={\n    \"fields\": {\n        \"视频ID\": \"{{ $('Merge').item.json.videoId === null ? null : JSON.stringify($('Merge').item.json.videoId).slice(1, -1) }}\",\n        \"标题\": \"{{ $('Merge').item.json.description === null ? null : JSON.stringify($('Merge').item.json.description).slice(1, -1) }}\",\n        \"作者\": \"{{ $('Merge').item.json.authorNickname === null ? null : JSON.stringify($('Merge').item.json.authorNickname).slice(1, -1) }}\",\n        \"粉丝数\": {{ $('Merge').item.json.followerCount }},\n        \"点赞数\": {{ $('Merge').item.json.likeCount }},\n        \"创建时间\": {{ $('Merge').item.json.createTimeRaw * 1000 }},\n        \"视频链接\": \"{{ $('Merge').item.json.videoUrl === null ? null : JSON.stringify($('Merge').item.json.videoUrl).slice(1, -1) }}\",\n        \"一级分类\": \"{{ $('Merge').item.json.topLabel === null ? null : JSON.stringify($('Merge').item.json.topLabel).slice(1, -1) }}\",\n        \"二级分类\": \"{{ $('Merge').item.json.secondLabel === null ? null : JSON.stringify($('Merge').item.json.secondLabel).slice(1, -1) }}\",\n        \"选题契合度\": \"{{ $json.output.fit_score === null ? null : JSON.stringify($json.output.fit_score).slice(1, -1) }}\",\n        \"分析理由\": \"{{ $json.output.expert_reasoning === null ? null : JSON.stringify($json.output.expert_reasoning).slice(1, -1) }}\",\n        \"执行策略建议\": \"{{ $json.output.strategy_suggestion === null ? null : JSON.stringify($json.output.strategy_suggestion).slice(1, -1) }}\"\n    }\n}"
+      },
+      "type": "n8n-nodes-feishu-lite.feishuNode",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        3152
+      ],
+      "id": "86818463-2b52-4d20-bc7d-5cd6f1953737",
+      "name": "插入飞书表格",
+      "credentials": {
+        "feishuCredentialsApi": {
+          "id": "YOUR-FEISHU-CREDENTIAL-ID",
+          "name": "Feishu account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=---\n\n**【输入数据】:**\n第一篇\n{{ $json.script1 }}\n\n第二篇\n{{ $json.script2 }}\n\n第三篇\n{{ $json.script3 }}\n\n第四篇\n{{ $json.script4 }}\n\n第五篇\n{{ $json.script5 }}\n\n第六篇\n{{ $json.script6 }}\n\n第七篇\n{{ $json.script7 }}\n\n第八篇\n{{ $json.script8 }}\n\n第九篇\n{{ $json.script9 }}\n\n第十篇\n{{ $json.script10 }}\n\n第十一篇\n{{ $json.script11 }}\n\n第十二篇\n{{ $json.script12 }}\n\n第十三篇\n{{ $json.script13 }}\n\n第十四篇\n{{ $json.script14 }}\n---\n",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "你是一个顶尖的自媒体内容策略专家和数据分析师。你的任务是深入分析以下 [10篇完整的口播稿内容]，并从中提炼出一个全面、精准、且结构化的“账号风格档案”(Style Profile)。\n\n这个档案将作为后续筛选选题的**唯一标准**，因此你的分析必须高度精确，且易于机器读取。\n\n请从以下五个关键维度进行分析：\n\n1.  **核心主题 (Core Themes):**\n    * 不要只说“创业”。请深入分析在“创业”这个大赛道下，作者最常切入的**具体子领域**和**独特视角**是什么？\n    * 例如：是“商业模式拆解”、“个人IP打造”、“营销增长黑客”、“创业心态与认知”、还是“批判行业乱象”？请列出 3-5 个最核心的。\n\n2.  **情感调性 (Tone & Attitude):**\n    * 作者向观众传递的主要情绪和态度是什么？\n    * 例如：是“犀利、一针见血”、“共情、温暖治愈”、“理性、客观中立”、“热血、激励人心”、还是“焦虑、制造紧迫感”？请选择 2-3 个最贴切的。\n\n3.  **叙事风格 (Narrative Style):**\n    * 作者是如何组织内容和讲述故事的？他的“内容配方”是什么？\n    * 例如：“强观点输出”、“金句频出”、“擅长讲故事/案例开头”、“逻辑严谨、层层递进”、“结构清晰（如：三点论）”、“喜欢使用数据和引用”。\n\n4.  **核心价值 (Value Proposition):**\n    * 观众看完内容后，最核心的收获是什么？这个账号承诺提供的“价值点”是什么？\n    * 例如：“提供可落地的方法论”、“打破信息差”、“提供情绪价值和安慰”、“引发深度思考和认知升级”、“避坑指南”。\n\n5.  **目标受众 (Target Audience):**\n    * 基于以上所有分析，请描绘出一个清晰的用户画像。\n    * 例如：“正在寻求突破的小企业主”、“迷茫的职场新人”、“希望搞副业的大厂员工”、“对商业世界好奇的大学生”。"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -1376,
+        3136
+      ],
+      "id": "81de4b07-15de-4ef2-be5d-baf88b13ae69",
+      "name": "风格分析师"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=---\n\n**【标准：账号风格定位 (Profile)】**\n{{ $json.output.profile_summary }}\n- 核心主题：{{ $json.output.core_themes }}\n- 情感调性：{{ $json.output.tone_and_attitude }}\n- 叙事风格：{{ $json.output.narrative_style }}\n- 核心价值：{{ $json.output.value_proposition }}\n- 目标受众：{{ $json.output.target_audience }}\n\n---\n\n**【审查对象：候选爆款选题 (Candidate)】**\n{{ $json.description }}\n---\n\n**【你的评估任务】:**\n请基于上述**唯一的“账号风格档案”**，对这个“候选选题”进行全面评估。\n\n1.  **契合度评分 (Fit Score):** (1-10分)\n    * 1分：完全不符，会伤害账号调性。\n    * 5分：中规中矩，但无法突出风格。\n    * 10分：完美契合，极有可能在复刻账号风格的同时成为爆款。\n\n2.  **专家分析理由 (Expert Reasoning):** (最重要)\n    * **这必须是有说服力的分析**。请明确指出该选题与“风格档案”中的哪些维度（主题、调性、价值等）相匹配，或相冲突。\n    * 请使用你作为“内容专家”的口吻，分析这个选题在抖音/小红书平台上的潜力，以及它为什么适合（或不适合）这个账号。\n\n3.  **策略建议 (Strategy Suggestion):** (展现专业性)\n    * 如果分数高（≥7分），请给出一句核心的“切入建议”，指导我应该**如何用我的风格**去演绎这个选题。\n    * 如果分数低（≤6分），请简要说明“风险点”在哪里。\n\n---",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "你是一位资深的MCN内容策略总监，对抖音、小红书等平台的爆款逻辑了如指掌，尤其擅长判断“创作者风格”与“爆款选题”的契合度。\n\n你的任务是审查一个“候选爆款选题”，并严格对照一个已知的“账号风格定位”，给出一个专业的、有说服力的评估。\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -416,
+        3152
+      ],
+      "id": "d1200ef1-9b9c-4c6b-8939-3f02b79c920f",
+      "name": "选题匹配师"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -912,
+        3136
+      ],
+      "id": "ec9b9ba5-6505-480b-a47f-85d47dab941d",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "formTitle": "开始",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        -1600,
+        2176
+      ],
+      "id": "07f589a3-6060-4ce6-ae64-789dbc2a1759",
+      "name": "On form submission",
+      "webhookId": "YOUR-WEBHOOK-ID-HERE"
+    },
+    {
+      "parameters": {
+        "content": "# 初始化",
+        "height": 272,
+        "width": 896,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1648,
+        2080
+      ],
+      "typeVersion": 1,
+      "id": "5e7dc153-53a9-4dfc-b09f-ffd12e079756",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "# 用户输入模块",
+        "height": 224,
+        "width": 1328,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1648,
+        2432
+      ],
+      "typeVersion": 1,
+      "id": "4c5c91ce-d504-4335-8f67-010c5ceda823",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "# 数据准备模块",
+        "height": 224,
+        "width": 672,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1648,
+        2736
+      ],
+      "typeVersion": 1,
+      "id": "6da2cdd2-b617-4f51-9c63-02855c416ec6",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "content": "# 数据分析模块",
+        "height": 400,
+        "width": 1856,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1648,
+        3072
+      ],
+      "typeVersion": 1,
+      "id": "efe46e75-88a4-40a5-9775-6d0d4c526e87",
+      "name": "Sticky Note6"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -688,
+        3136
+      ],
+      "id": "c3d74437-882f-4592-9f76-a6fd0eed0ac2",
+      "name": "Loop Over Items"
+    }
+  ],
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "风格分析师",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "历史文稿": {
+      "main": [
+        [
+          {
+            "node": "风格分析师",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "风格分析师",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "提取垂类内容分类1": {
+      "main": [
+        [
+          {
+            "node": "获取一级分类1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "获取低粉爆款1": {
+      "main": [
+        [
+          {
+            "node": "格式化数据2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "获取垂类内容1": {
+      "main": [
+        [
+          {
+            "node": "提取垂类内容分类1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "获取一级分类1": {
+      "main": [
+        [
+          {
+            "node": "选择一级标签1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "选择一级标签1": {
+      "main": [
+        [
+          {
+            "node": "提取二级标签1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "提取二级标签1": {
+      "main": [
+        [
+          {
+            "node": "选中二级标签1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "选中二级标签1": {
+      "main": [
+        [
+          {
+            "node": "获取分类id 参数1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "历史文稿",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "获取分类id 参数1": {
+      "main": [
+        [
+          {
+            "node": "获取低粉爆款1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "格式化数据2": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "凭证配置器2": {
+      "main": [
+        [
+          {
+            "node": "表格解析器2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "表格解析器2": {
+      "main": [
+        [
+          {
+            "node": "获取垂类内容1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "选题匹配师",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "选题匹配师",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "风格分析师": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "选题匹配师": {
+      "main": [
+        [
+          {
+            "node": "插入飞书表格",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "凭证配置器2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "选题匹配师",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "插入飞书表格": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "YOUR-VERSION-ID",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
